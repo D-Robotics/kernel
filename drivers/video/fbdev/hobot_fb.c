@@ -628,6 +628,19 @@ static int hbfb_set_par(struct fb_info *info)
 	iar_timing.vs = info->var.vsync_len;
 	iar_timing.vfp_cnt = 0X0;
 
+	/*
+	 * BT1120 output: the IAR does not count the sync pulse width into the
+	 * line/frame total, so the real refresh rate ends up higher than the
+	 * mode asks for. Measured on X3 + LT8618SXB, 800x600@60 came out as
+	 * 928x624 (69.1Hz) instead of 1056x628 (60.3Hz) which makes the panel
+	 * flicker; high resolution modes only deviated 2% and looked fine.
+	 * Fold hs into hbp and vs into vbp so the totals match the standard.
+	 */
+	if (iar_get_output_mode() == OUTPUT_BT1120) {
+		iar_timing.hbp += iar_timing.hs;
+		iar_timing.vbp += iar_timing.vs;
+	}
+
 	disp_set_panel_timing(&iar_timing);
 	disp_set_pixel_clk(info->var.pixclock ?
 			   1000000000000ULL / info->var.pixclock : 0);
